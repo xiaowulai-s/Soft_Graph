@@ -137,7 +137,8 @@ export function guardPath(realPath: string): GuardVerdict {
     return { allowed: false, reason: '非法路径格式（必须为绝对路径）' }
   if (p.startsWith('\\\\')) return { allowed: false, reason: '拒绝操作 UNC / 网络路径' }
   if (VOLUME_ROOT_RE.test(p)) return { allowed: false, reason: '卷根目录禁止删除' }
-  if (p.includes('..')) return { allowed: false, reason: '路径包含相对跳转，已拦截' }
+  // 只拦「真正的 .. 路径段」：文件名里带连续点（如 a..b.tmp）是合法名字，不能误杀
+  if (/(?:^|\\)\.\.(?:\\|$)/.test(p)) return { allowed: false, reason: '路径包含相对跳转，已拦截' }
 
   if (exact().has(p)) return { allowed: false, reason: `系统/用户关键目录本身禁止删除：${realPath}` }
 

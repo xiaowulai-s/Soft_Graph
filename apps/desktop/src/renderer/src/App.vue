@@ -56,7 +56,6 @@ const swScanning = ref(false)
 const swProgress = ref<ScanProgress | null>(null)
 const lastScanAt = ref<number | null>(null)
 const lastScanMs = ref<number | null>(null)
-const scannedFiles = ref(0)
 
 const graph = ref<GraphModel | null>(null)
 const graphLoading = ref(false)
@@ -67,6 +66,10 @@ const drillStack = ref<{ title: string; model: GraphModel }[]>([])
 const junkSummary = ref<JunkSummary | null>(null)
 const junkScanning = ref(false)
 const junkProgress = ref<ScanProgress | null>(null)
+/** 当前垃圾扫描的 scanId：用于丢弃上一轮（已被新扫描取代）的残留进度事件 */
+const junkScanId = ref<string | null>(null)
+/** 已发出取消指令、等待 Worker 回「已取消」的过渡态（期间忽略残余进度事件） */
+let junkCancelling = false
 
 const plan = ref<DeletePlan | null>(null)
 const executing = ref(false)
@@ -291,7 +294,6 @@ onMounted(async () => {
   software.value = await window.api.listSoftware()
   void loadIcons(software.value)
   junkSummary.value = await window.api.junkSummary()
-  if (junkSummary.value) scannedFiles.value = junkSummary.value.scannedFiles
 
   unsubs.push(
     window.api.onScanProgress((p) => {
@@ -324,19 +326,50 @@ onMounted(async () => {
       })()
     }),
     window.api.onJunkProgress((p) => {
+      // 上一轮扫描（已被重新扫描取代）的残留事件直接丢弃，避免干扰当前进度条
+      if (junkScanId.value && p.scanId && p.scanId !== junkScanId.value) return
+      // 用户没点停止却收到「已取消」：只可能是被新一轮扫描顶掉的旧任务，丢弃
+      if (p.phase === '已取消' && !junkCancelling) return
+      if (junkCancelling) {
+        // 取消指令发出后 Worker 可能还残留几条进度事件：忽略它们，
+        // 否则进度条会重新出现（用户看到「停止」没反应），等终态事件收尾
+        if (p.phase === '已取消' || p.phase.startsWith('扫描失败')) {
+          junkCancelling = false
+          junkScanning.value = false
+          junkProgress.value = null
+        } else if (p.phase === '扫描完成') {
+          // 取消与完成几乎同时发生：结果已落库，按正常完成收尾，不能把终态事件吞掉
+          junkCancelling = false
+          junkScanning.value = false
+          junkProgress.value = null
+          void (async () => {
+            junkSummary.value = await window.api.junkSummary()
+            if (junkSummary.value) {
+              showToast(
+                `垃圾扫描完成：可释放 ${formatBytes(junkSummary.value.totalBytes)} · ${junkSummary.value.totalCount} 项`
+              )
+            }
+          })()
+        }
+        return
+      }
       junkProgress.value = p
       junkScanning.value = p.percent < 100
-      if (p.percent >= 100) {
+      if (p.phase === '扫描完成') {
         void (async () => {
           junkSummary.value = await window.api.junkSummary()
           if (junkSummary.value) {
-            scannedFiles.value = junkSummary.value.scannedFiles
             showToast(
               `垃圾扫描完成：可释放 ${formatBytes(junkSummary.value.totalBytes)} · ${junkSummary.value.totalCount} 项`
             )
           }
           junkProgress.value = null
         })()
+      } else if (p.phase === '已取消') {
+        junkProgress.value = null
+      } else if (p.phase.startsWith('扫描失败')) {
+        junkProgress.value = null
+        showToast(p.phase)
       }
     }),
     window.api.onCleanProgress((p) => {
@@ -652,12 +685,16 @@ async function exportGraphReport(): Promise<void> {
 // ───────────────── 垃圾与清理 ─────────────────
 
 async function scanJunk(force = false): Promise<void> {
+  junkCancelling = false
   junkScanning.value = true
+  junkScanId.value = null
   junkProgress.value = { scanId: '', phase: force ? '强制全量重扫…' : '准备扫描…', percent: 1, current: '', found: 0 }
-  await window.api.scanJunk({ force })
+  const r = await window.api.scanJunk({ force })
+  junkScanId.value = r.scanId
 }
 
 async function cancelJunk(): Promise<void> {
+  junkCancelling = true
   await window.api.cancelJunkScan()
   junkScanning.value = false
   junkProgress.value = null

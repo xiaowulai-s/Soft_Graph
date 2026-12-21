@@ -2,18 +2,24 @@
 
 > 维护约定：每次重大变更后更新；已完成项移入「已交付」，剩余项重新排期，新增项追加到对应阶段。
 
-## 当前版本：v1.0.0（2026-09-11 发布）
+## 当前版本：v6.2.5（2026-11-10 发布）
 
-首个可交付版本。依据《SoftGraph 软件图谱与磁盘清理工具 技术设计方案 V1.0》实现，
+**v6.2.5** 是当前主线版本：在 v3.0.0「软件图谱 + 磁盘清理 + 浮窗」基础上，已演进为
+「软件图谱 + 磁盘清理 + 备份同步 + 浮窗插件市场」四合一工作台（v6.0 起全站 Tailwind v4 +
+shadcn-vue 界面，v6.2 备份 v2 审阅式镜像，v6.2.4 数据目录互斥锁 + 退出清理修复，
+v6.2.5 图谱页满高布局回归修复）。
+
+依据《SoftGraph 软件图谱与磁盘清理工具 技术设计方案 V1.0》实现，
 并新增需求「桌面浮窗监控（插件化）」。
 
 - 仓库：https://github.com/xiaowulai-s/Soft_Graph
-- 发布页：https://github.com/xiaowulai-s/Soft_Graph/releases/tag/v1.0.0
+- 最新发布页：https://github.com/xiaowulai-s/Soft_Graph/releases/tag/v6.2.5
+- 历史首版：https://github.com/xiaowulai-s/Soft_Graph/releases/tag/v1.0.0
   - `SoftGraph-1.0.0-setup.exe`（85.36 MB，NSIS 安装包）
   - `SoftGraph-1.0.0-portable.exe`（85.14 MB，免安装便携版）
-- Release 说明全文：`docs/RELEASE_NOTES_v1.0.0.md`
+- 当前版本测试规模：**541 用例 / 124 套件**（540 通过 / 1 条件跳过）
+- 当前版本规则库：**19 类**（GC-01~GC-19）
 
-**当前版本**：v6.2.5（2026-11-10 已发 GitHub Release）
 **历史计划**：v2.0.0 — 见 [`docs/06-v2.0.0-开发计划.md`](docs/06-v2.0.0-开发计划.md)；v3.0.0 — 见 [`docs/08-v3.0.0-开发计划.md`](docs/08-v3.0.0-开发计划.md)
 
 ---
@@ -859,3 +865,19 @@ Usn               : 22712337088
 - 修复：dm-legacy.is-graph 恢复 flex 满高链（.dm-content-tools 经 :has() 同步恢复 flex + overflow:hidden + padding:0），列表恢复内部滚动（1130 可视 / 16982 全量）
 - CDP 真机验证：阿里云盘 111 依赖径向图谱正常渲染；typecheck 绿 / 535 用例 534 pass
 - README 界面截图全部更新为 6.2.x 新 UI（仪表盘 / 软件图谱 / 垃圾清理 / 备份同步），实测数据刷新（320 软件 / 196.5 GB / 92,255 项 18 类）
+
+## v6.2.6 —— 稳定性修复（2026-12-19）
+
+在 v6.2.5 基线上修复了 5 个真机可复现的问题，并补齐回归测试：
+
+| 编号 | 问题 | 根因 | 修复 |
+|---|---|---|---|
+| FIX-01 | 垃圾扫描点「停止」无效，Worker 继续扫描 | `cancelJunkScan` 只改主进程 token，从未向 `utilityProcess` 发送 `cancel`；且取消后进程退出会被当成崩溃自动重启续扫 | `cancel()` 标记 `cancelRequested` 并投递取消消息；取消后不再自动重启；`scan.ts` 的取消/失败分支统一回「已取消」终态 |
+| FIX-02 | 每次垃圾扫描成功后残留一个空闲 `utilityProcess` | `JunkScanWorker.run()` 只在崩溃重试前 `dispose()`，成功路径不回收 | `run()` 用 `finally` 统一 `dispose()` |
+| FIX-03 | 连续点击扫描产生并发竞态，旧 Worker 无人管理 | `scanJunkNow` 未串行化，新扫描覆盖 `this.proc` | 新增 `junkScanPromise`，新扫描先等上一次收尾；`App.vue` 按 `scanId` 丢弃旧扫描的残留进度事件 |
+| FIX-04 | 服务来源软件名显示 `@%ProgramFiles%\...` | 注册表 `DisplayName` 是资源引用，未解析就展示 | 枚举时用 `ServiceController` + 按需 P/Invoke `GetServiceDisplayName` 解析；仍失败退回服务键名。真机 389 个服务 0 个 `@` 残留 |
+| FIX-05 | 文件名含连续点（如 `a..b.tmp`）被 `guardPath` 误判为相对跳转 | `p.includes('..')` 过宽 | 改为只匹配真正的 `..` 路径段；补 1 条安全用例 |
+
+**验证**：`npm run typecheck` 通过 · `npm test` **541 用例 / 124 套件**（540 通过 / 1 条件跳过 / 0 失败）· `npm run build` 通过 · 真机隔离数据目录验证：停止后 Worker 1 秒内退出、进度条不再复活；成功扫描后 Worker 立即回收；服务显示名 0 个 `@` 引用。
+
+> 说明：本次不改版本号（仍为 6.2.5 的后续修复提交，未另发 Release）。

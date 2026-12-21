@@ -770,9 +770,12 @@ export async function scanInstalled(raw: EnumResult, opts: ScanSoftwareOptions =
     const dir = dirName(exe)
     if ([...knownDirs].some((k) => k && isSubPath(dir, k))) continue
     seenSvcExe.add(low)
+    // 极少数驱动型服务仍拿不到解析后的显示名：退回服务键名，避免把 @... 资源引用直接展示给用户
+    const rawDisplay = (s.displayName || '').trim()
+    const displayName = rawDisplay && !rawDisplay.startsWith('@') ? rawDisplay : s.name
     serviceItems.push({
-      id: softwareId(dir, s.displayName || s.name),
-      name: prettyDisplayName(s.displayName || s.name, dir) || s.displayName || s.name,
+      id: softwareId(dir, displayName),
+      name: prettyDisplayName(displayName, dir) || displayName,
       version: '',
       publisher: '',
       installPath: dir,

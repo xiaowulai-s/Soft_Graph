@@ -162,6 +162,49 @@ try {
 
 # ── 4. 服务与驱动 ImagePath ──
 $services = New-Object System.Collections.ArrayList
+# 注册表的 DisplayName 常见形如 @%SystemRoot%\system32\xxx.dll,-100（资源引用），
+# 直接展示会是一串带 %...% 的路径；交给 SCM 解析成真正的本地化显示名（实测约 7ms）
+$svcDisplay = @{}
+try {
+  Add-Type -AssemblyName System.ServiceProcess -ErrorAction SilentlyContinue
+  foreach ($svc in [System.ServiceProcess.ServiceController]::GetServices()) {
+    if ($svc.ServiceName) { $svcDisplay[$svc.ServiceName] = [string]$svc.DisplayName }
+  }
+} catch { }
+# 按用户服务模板（AarSvc / BcastDVRUserService 等）不在 ServiceController 列表里，
+# 但 SCM 的 GetServiceDisplayName 能解析；仅在遇到 @ 引用时按需加载，不拖慢常规路径
+$svcPInvokeReady = $false
+function Resolve-SgServiceDisplayName([string]$svcName) {
+  if (-not $script:svcPInvokeReady) {
+    $script:svcPInvokeReady = $true
+    try {
+      Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class SgSvcName {
+  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  static extern bool GetServiceDisplayName(IntPtr hSCManager, string lpServiceName, StringBuilder lpDisplayName, ref uint lpcchBuffer);
+  [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  static extern IntPtr OpenSCManager(string machine, string database, uint access);
+  [DllImport("advapi32.dll")]
+  static extern bool CloseServiceHandle(IntPtr h);
+  public static string Get(string name) {
+    IntPtr scm = OpenSCManager(null, null, 0x0001);
+    if (scm == IntPtr.Zero) return null;
+    try {
+      var sb = new StringBuilder(512);
+      uint len = 512;
+      if (GetServiceDisplayName(scm, name, sb, ref len)) return sb.ToString();
+      return null;
+    } finally { CloseServiceHandle(scm); }
+  }
+}
+'@ -ErrorAction Stop
+    } catch { }
+  }
+  try { return [SgSvcName]::Get($svcName) } catch { return $null }
+}
 try {
   $root = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Services')
   if ($null -ne $root) {
@@ -171,9 +214,17 @@ try {
         $ip = [string]$k.GetValue('ImagePath')
         if ([string]::IsNullOrWhiteSpace($ip)) { continue }
         if ($ip -notmatch '\.exe') { continue }
+        $dn = [string]$k.GetValue('DisplayName')
+        if ([string]::IsNullOrWhiteSpace($dn) -or $dn.StartsWith('@')) {
+          $resolved = [string]$svcDisplay[$sub]
+          if ([string]::IsNullOrWhiteSpace($resolved) -and $dn.StartsWith('@')) {
+            $resolved = [string](Resolve-SgServiceDisplayName $sub)
+          }
+          if (-not [string]::IsNullOrWhiteSpace($resolved)) { $dn = $resolved }
+        }
         [void]$services.Add([pscustomobject]@{
           name        = $sub
-          displayName = [string]$k.GetValue('DisplayName')
+          displayName = $dn
           imagePath   = $ip
         })
         $k.Close()

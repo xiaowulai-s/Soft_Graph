@@ -73,9 +73,14 @@ async function evalJs(c: Conn, expr: string): Promise<any> {
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
 
 async function shot(c: Conn, name: string): Promise<void> {
-  const s = await c.send('Page.captureScreenshot', { format: 'png' })
-  writeFileSync(`${OUT}/e2e-${name}.png`, Buffer.from(s.data, 'base64'))
-  console.log(`  截图: e2e-${name}.png`)
+  try {
+    const s = await c.send('Page.captureScreenshot', { format: 'png' })
+    writeFileSync(`${OUT}/e2e-${name}.png`, Buffer.from(s.data, 'base64'))
+    console.log(`  截图: e2e-${name}.png`)
+  } catch (e) {
+    // 截图只是诊断产物：失败不应中断后续的悬停/菜单验证
+    console.log(`  截图失败（继续后续验证）: e2e-${name}.png · ${(e as Error).message}`)
+  }
 }
 
 async function main(): Promise<void> {
@@ -130,8 +135,11 @@ async function main(): Promise<void> {
   // 3. 垃圾扫描
   console.log('3. 触发垃圾扫描…')
   await evalJs(c, `(() => { const b=[...document.querySelectorAll('.js button')].find(x=>/开始扫描|重新扫描/.test(x.textContent)); b?.click(); return !!b })()`)
+  // 大容量磁盘（海量回收站 / 重复文件）全量扫描可能远超 200s；可用环境变量调长等待窗口
+  const junkWaitMs = Math.max(5000, Number(process.env.SG_E2E_JUNK_WAIT_MS ?? 200_000) || 200_000)
+  const junkRounds = Math.ceil(junkWaitMs / 5000)
   let junkDone = false
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < junkRounds; i++) {
     await sleep(5000)
     const st = await evalJs(c, `(() => ({
       scanning: !!document.querySelector('.js-progress'),
@@ -144,6 +152,9 @@ async function main(): Promise<void> {
       junkDone = true
       break
     }
+  }
+  if (!junkDone) {
+    console.log(`   垃圾扫描未在 ${Math.round(junkWaitMs / 1000)}s 内完成（大容量磁盘可设 SG_E2E_JUNK_WAIT_MS 调长）`)
   }
   await shot(c, 'junk')
 

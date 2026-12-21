@@ -46,20 +46,20 @@ export interface WorkerHooks {
   timeoutMs?: number
 }
 
-interface UtilityProcessLike {
+export interface UtilityProcessLike {
   postMessage: (m: unknown) => void
   kill: () => boolean
   on: (ev: string, cb: (...args: never[]) => void) => void
   stdout?: NodeJS.ReadableStream | null
 }
 
-type ForkFn = (modulePath: string) => UtilityProcessLike
+export type WorkerFork = (modulePath: string) => UtilityProcessLike
 
 /** 懒加载 electron 的 utilityProcess（非 Electron 环境下不存在） */
-function getFork(): ForkFn | null {
+function getFork(): WorkerFork | null {
   try {
     // 运行时 require，避免打包/测试环境硬依赖
-    const electron = require('electron') as { utilityProcess?: { fork: ForkFn } }
+    const electron = require('electron') as { utilityProcess?: { fork: WorkerFork } }
     if (electron?.utilityProcess?.fork) return (p) => electron.utilityProcess!.fork(p)
   } catch {
     /* 非 Electron 环境 */
@@ -72,14 +72,19 @@ export class JunkScanWorker {
   private modulePath: string
   /** 扫描结果文件目录 */
   private tmpDir: string
+  /** 测试注入口：不传时走 Electron utilityProcess.fork */
+  private forkOverride: WorkerFork | null
+  /** 已请求取消：取消后即便进程退出也不自动重启续扫 */
+  private cancelRequested = false
 
-  constructor(modulePath: string, tmpDir: string) {
+  constructor(modulePath: string, tmpDir: string, forkOverride: WorkerFork | null = null) {
     this.modulePath = modulePath
     this.tmpDir = tmpDir
+    this.forkOverride = forkOverride
   }
 
-  static isSupported(): boolean {
-    return getFork() !== null
+  static isSupported(forkOverride: WorkerFork | null = null): boolean {
+    return forkOverride !== null || getFork() !== null
   }
 
   /** 当前是否有存活的 Worker */
@@ -97,7 +102,7 @@ export class JunkScanWorker {
   }
 
   private spawn(): UtilityProcessLike {
-    const fork = getFork()
+    const fork = this.forkOverride ?? getFork()
     if (!fork) throw new Error('utilityProcess 不可用（非 Electron 环境）')
     const proc = fork(this.modulePath)
     proc.stdout?.resume?.()
@@ -110,18 +115,26 @@ export class JunkScanWorker {
   async run(payload: WorkerScanPayload, hooks: WorkerHooks = {}): Promise<WorkerScanResult> {
     const maxRestarts = hooks.maxRestarts ?? 1
     let restarts = 0
-    for (;;) {
-      try {
-        const r = await this.runOnce(payload, hooks)
-        return { ...r, restarts }
-      } catch (e) {
-        const err = e as Error & { crashed?: boolean }
-        if (!err.crashed || restarts >= maxRestarts) throw e
-        restarts++
-        // 续扫：缓存已由 worker 逐规则落盘，重启后扫描会自动复用已完成的规则
-        hooks.onProgress?.('扫描进程异常退出，正在重启并续扫…', 0, '', 0)
-        this.dispose()
+    this.cancelRequested = false
+    try {
+      for (;;) {
+        try {
+          const r = await this.runOnce(payload, hooks)
+          return { ...r, restarts }
+        } catch (e) {
+          const err = e as Error & { crashed?: boolean }
+          // 用户已点停止：不再自动重启（否则「停止」会变成重新扫一遍）
+          if (this.cancelRequested || !err.crashed || restarts >= maxRestarts) throw e
+          restarts++
+          // 续扫：缓存已由 worker 逐规则落盘，重启后扫描会自动复用已完成的规则
+          hooks.onProgress?.('扫描进程异常退出，正在重启并续扫…', 0, '', 0)
+          this.dispose()
+        }
       }
+    } finally {
+      // 无论成功、失败还是取消，一次扫描结束后都回收本次 utilityProcess。
+      // 此前只在崩溃重试前 dispose，成功路径留下空闲进程 —— 每扫一次泄漏一个。
+      this.dispose()
     }
   }
 
@@ -187,6 +200,7 @@ export class JunkScanWorker {
 
   /** 请求取消（Worker 侧在规则边界检查） */
   cancel(): void {
+    this.cancelRequested = true
     try {
       this.proc?.postMessage({ type: 'cancel' })
     } catch {

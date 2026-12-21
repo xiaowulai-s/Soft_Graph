@@ -55,6 +55,11 @@ describe('guardPath · 前置拦截分支', () => {
     assert.equal(v.allowed, false)
     assert.match(v.reason || '', /相对跳转/)
   })
+
+  it('文件名里的连续点（a..b.tmp）是合法名字，不按相对跳转误杀', () => {
+    const v = guardPath(`${DRIVE}\\Users\\tester\\AppData\\Local\\Temp\\a..b.tmp`)
+    assert.equal(v.allowed, true)
+  })
 })
 
 describe('guardPath · 受保护树与目录本身', () => {

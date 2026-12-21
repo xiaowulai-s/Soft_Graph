@@ -25,7 +25,7 @@ npm run build               # 构建到 out/
 npm run pack:win            # 产出 release/<版本>/ 下的安装包 + 便携版
 ```
 
-打包产物（以 v6.2.4 为例）：
+打包产物（以 v6.2.5 为例）：
 
 | 文件 | 说明 |
 |---|---|
@@ -60,7 +60,7 @@ npm run pack:win            # 产出 release/<版本>/ 下的安装包 + 便携�
 | 缺失依赖预警 | 红色虚线节点 + 修复建议（如提示安装 VC++ 运行库） |
 | 图谱可视化 | 径向分层（T0–T3）、SVG/Canvas 双渲染、缩放平移惯性、搜索筛选、双击下钻、右键菜单、导出 PNG |
 | 悬停详情 | 标题 / 完整路径（可复制）/ 属性 / 关系 / 归属 / 安全 / 操作 —— 七区块齐全 |
-| 垃圾治理 | 18 类规则（GC-01~GC-18，含 AI 工具缓存 / AI IDE 缓存族 / 浏览器隐私 / 空目录；分区模型 builtin⊕community⊕user）JSON 驱动 + Ed25519 签名在线更新、重复文件三级过滤、环形图 + 分类列表 + 明细抽屉 |
+| 垃圾治理 | 19 类规则（GC-01~GC-19，含 AI 工具缓存 / AI IDE 缓存族 / 浏览器隐私 / 空目录；分区模型 builtin⊕community⊕user）JSON 驱动 + Ed25519 签名在线更新、重复文件四级过滤、环形图 + 分类列表 + 明细抽屉 |
 | 删除安全 | 白名单硬拦截 + 三重校验 + 隔离区可还原 + 三级确认强度 |
 | 自启动管理 | 注册表 Run/RunOnce 四键 + 启动文件夹双源枚举；签名状态色点、目标缺失标记；可逆启停（AutorunsDisabled 兼容），HKLM 走 UAC |
 | 磁盘空间树图 | Squarified Treemap 交互式可视化：目录下钻、面包屑、文件块送回收站/打开位置 |
@@ -74,8 +74,8 @@ npm run pack:win            # 产出 release/<版本>/ 下的安装包 + 便携�
 | 悬浮窗口 | 无边框 / 透明 / 置顶 / 不占任务栏 / 不抢焦点 / 可见于全屏工作区 |
 | 靠边自动隐藏 | 贴边判定 + 3px 触发条 + 鼠标移入缓动滑出 + 延迟收起 |
 | 内容自定义 | 插件勾选与排序、宽度、透明度、紧凑模式、三套主题（深色/浅色/毛玻璃） |
-| 插件化架构 | `plugins\*.js` 动态加载、热重载、单插件错误隔离；内置 7 个插件；**插件市场**（官方索引 Gitee 直连 + GitHub 回退，可自定义索引 URL；安装/更新/权限预览） |
-| 内置插件 | CPU 与内存、磁盘空间、网络速率、时钟日期、垃圾占用、系统概览、内存 TOP 进程 |
+| 插件化架构 | `plugins\*.js` 动态加载、热重载、单插件错误隔离；内置 13 个插件；**插件市场**（官方索引 Gitee 直连 + GitHub 回退，可自定义索引 URL；安装/更新/权限预览） |
+| 内置插件 | CPU 与内存、磁盘空间、网络速率、时钟日期、垃圾占用、SoftGraph 概览、内存占用 TOP、温度与风扇、电池与电源、网络连接、专注计时、CPU 占用 TOP、我的应用 |
 | 官方市场插件 | 时钟（无权限）、磁盘治理概览（无权限）、升级脉搏（winget 查询，需授权）、硬件脉搏（CIM 查 CPU/内存/系统盘，需授权 PowerShell） |
 
 ### 模块三：备份同步
@@ -110,7 +110,7 @@ npm run pack:win            # 产出 release/<版本>/ 下的安装包 + 便携�
 | 软件收录 | **320 个**（已装 314 / 便携 6），枚举 19~28s |
 | 依赖解析 | Siemens NX 2506（11.75GB 目录）→ **6027 个依赖**，17s |
 | 图谱渲染 | 阿里云盘 → 111 依赖，径向布局秒级收敛；BaiduNetdisk → 634 节点 / 633 边 |
-| 垃圾扫描 | 全量 18 类 → **196.5 GB / 92,255 项**（2026-11 实测，含重复文件与缓存类） |
+| 垃圾扫描 | 全量 19 类 → **196.5 GB / 92,255 项**（2026-11 实测，含重复文件与缓存类） |
 | 备份同步 | 预览差异（61 新增 / 89 更新 / 24 万已一致）→ 确认 → 写入，传输动效 rAF 实测 60fps |
 | 安全校验 | 扫描结果中受保护路径条目数 **0** |
 
@@ -129,8 +129,13 @@ npm run pack:win            # 产出 release/<版本>/ 下的安装包 + 便携�
 | [`docs/05-推送与发布.md`](docs/05-推送与发布.md) | 推送远端、Release 资产发布与历次发布记录、离线 bundle 搬运 |
 | [`docs/06-v2.0.0-开发计划.md`](docs/06-v2.0.0-开发计划.md) | v2.0.0 规划：遗留问题清单、7 条工作主线、里程碑与验收标准、M0 交付明细 |
 | [`docs/07-代码签名.md`](docs/07-代码签名.md) | 证书选择、electron-builder 接线、`npm run sign:check` 预检与产物验收、杀软白名单申报 |
-| [`docs/08-v3.0.0-开发计划.md`](docs/08-v3.0.0-开发计划.md) | v3.0.0 规划：v2 遗留清单收编、里程碑排期、**未完成清单（含已实测排除项）**、验收清单与验证记录 |
-| [`docs/09-顺延项补全计划（A2-A3-A7-I11）.md`](docs/09-顺延项补全计划（A2-A3-A7-I11）.md) | 四项性能/工程化顺延项的实测结论（含 A7 原方案被数据推翻的经过） |
+| [`docs/08-v3.0.0-开发计划.md`](docs/08-v3.0.0-开发计划.md) · [`docs/08-v3.1-开发计划.md`](docs/08-v3.1-开发计划.md) | v3.0.0 规划与未完成清单；v3.1 后续功能规划 |
+| [`docs/09-改进决策清单.md`](docs/09-改进决策清单.md) · [`docs/09-顺延项补全计划（A2-A3-A7-I11）.md`](docs/09-顺延项补全计划（A2-A3-A7-I11）.md) | 改进决策清单；四项性能/工程化顺延项的实测结论（含 A7 原方案被数据推翻的经过） |
+| [`docs/10-发布前手测清单.md`](docs/10-发布前手测清单.md) · [`docs/11-实施完成报告.md`](docs/11-实施完成报告.md) | 发布前手测清单；阶段实施完成报告 |
+| [`docs/12-v3.9-优化决策清单.md`](docs/12-v3.9-优化决策清单.md) · [`docs/13-功能灵感地图.md`](docs/13-功能灵感地图.md) | v3.9 优化决策清单；同类项目功能灵感地图 |
+| [`docs/14-UI重设计规范-CoolGlass.md`](docs/14-UI重设计规范-CoolGlass.md) · [`docs/15-功能梳理与新功能规划.md`](docs/15-功能梳理与新功能规划.md) | CoolGlass UI 重设计规范；功能梳理与新功能规划 |
+| [`docs/16-项目交接文档-2026-11-08.md`](docs/16-项目交接文档-2026-11-08.md) · [`docs/交接提示词.md`](docs/交接提示词.md) | 项目交接文档与接手提示词 |
+| [`docs/DESIGN_COMPARISON_v6.1.md`](docs/DESIGN_COMPARISON_v6.1.md) · [`docs/RELEASE_NOTES_v*.md`](docs/) | v6.1 设计对比；各版本 Release 说明（v1.0.0 ~ v6.2.0） |
 | [`docs/benchmarks/`](docs/benchmarks/) | 性能基准与覆盖率报告（每次 `npm run bench` / `test:cov` 生成）；[`compat-matrix.md`](docs/benchmarks/compat-matrix.md) 是 Win10/Win11 兼容矩阵（由 `npm run compat:probe` 产出数据） |
 | [`Update.md`](Update.md) | 版本变更记录与排期 |
 
@@ -169,11 +174,11 @@ npm run pack:win            # 产出 release/<版本>/ 下的安装包 + 便携�
 
 | 文档设计 | 本实现 | 影响 |
 |---|---|---|
-| Rust + napi-rs（PE / 图标 / USN / 回收站） | 纯 TS PE 解析器 + PowerShell System.Drawing | 无 USN 增量（FR-13 一期缺），其余等价 |
-| API Set 从 PEB `ApiSetMap` 读取 | 静态前缀映射表 + 磁盘存在性校验 | 覆盖主要族群，未映射者标记为虚拟而非缺失 |
-| better-sqlite3 + WAL | 双驱动：优先 `node:sqlite`，回退 sql.js（WASM） | FTS5 路径检索退化为 LIKE |
-| Restart Manager 占用检测 | 移动失败按 `errno` 判定 + PowerShell 反查占用进程 | 少了「主动关闭进程」一步 |
-| utilityProcess 扫描隔离 | 主进程执行，保留任务 ID / 流式分批 / 可取消契约 | 扫描时 IPC 响应略延迟，UI 不冻结 |
+| Rust + napi-rs（PE / 图标 / USN / 回收站） | 纯 TS PE 解析器 + PowerShell System.Drawing；USN 走 fsutil + 卷哨兵三级降级 | 无原生 USN 加速（FR-13 以卷哨兵 + 目录签名降级），其余等价 |
+| API Set 从 PEB `ApiSetMap` 读取 | 加载器动态探测 + 静态前缀映射表 + 磁盘存在性校验 | 覆盖主要族群，未映射者标记为虚拟而非缺失 |
+| better-sqlite3 + WAL | 双驱动：优先 `node:sqlite`，回退 sql.js（WASM）；写入侧小写派生列 + 范围索引 | 打包运行时无 FTS5 时退化为索引前缀检索，语义等价 |
+| Restart Manager 占用检测 | PowerShell P/Invoke 调用 `Rstrtmgr.dll`（RM_PROCESS_INFO 布局已校正） | 能力等价；不做「主动关闭进程」 |
+| utilityProcess 扫描隔离 | 垃圾扫描走 `utilityProcess`（崩溃自动重启续扫 + 取消 + 结束回收）；软件/图谱扫描在主进程 | 大图/软件扫描期间 IPC 略有延迟，UI 不冻结 |
 | `reg.exe` / `MsiEnumProducts` | PowerShell .NET Registry API + JSON 文件管道 | 规避控制台代码页乱码与安全策略拦截 |
 
 完整说明见 [`docs/02-架构与实现.md`](docs/02-架构与实现.md)。
@@ -185,7 +190,7 @@ npm run pack:win            # 产出 release/<版本>/ 下的安装包 + 便携�
 ```bash
 npm run typecheck     # tsc + vue-tsc 双套类型检查
 npm test              # 单元测试（esbuild + node:test，零新增依赖）
-npm run bench         # 性能基准（完整，含 18 类全量垃圾扫描 + 500 条社区规则场景）
+npm run bench         # 性能基准（完整，含 19 类全量垃圾扫描 + 500 条社区规则场景）
 npm run bench:quick   # 性能基准（快速，跳过重量级规则）
 npm run samples:collect  # 采集 PE 样本库清单（样本文件不入库，本机 707 个 / 5.2s）
 npm run samples:verify   # 按清单回归校验解析器（漂移检测）
@@ -217,7 +222,7 @@ npm run smoke
 npm run e2e
 ```
 
-代码规模：126 个源文件 / 约 10,700 行（TS + Vue，apps/desktop/src + packages）。CI 见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。
+代码规模：216 个源文件 / 约 32,900 行（TS + Vue + 脚本，apps/desktop/src + packages + tests + scripts）。测试规模：541 用例 / 124 套件（540 通过 / 1 条件跳过）。CI 见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)。
 
 ---
 

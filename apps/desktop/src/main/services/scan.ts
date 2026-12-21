@@ -66,6 +66,8 @@ export class ScanService {
   private junkCache: CacheFile | null = null
   /** 垃圾扫描 Worker（M2/C2），懒创建 */
   private worker: import('./junk-worker').JunkScanWorker | null = null
+  /** 正在执行的垃圾扫描任务（用于串行化：新扫描必须等上一次收尾） */
+  private junkScanPromise: Promise<void> | null = null
   private graphBuilding = new Set<string>()
   /** 审计日志（M5/E4）：所有删除类动作的留痕（append-only，不脱敏，不进诊断包） */
   private audit: AuditLog
@@ -650,20 +652,32 @@ export class ScanService {
         restarts: r.restarts
       }
     } catch (e) {
+      // 用户取消触发的进程退出不应被报告成「扫描失败」——否则界面会弹失败提示
+      if (token.cancelled) throw new Error('已取消')
       emitProgress(`进程内扫描（Worker 不可用：${(e as Error).message.slice(0, 60)}）`, 1, '', 0)
       return inProcess()
     }
   }
 
   async scanJunkNow(categoryIds?: string[], force = false): Promise<{ scanId: string }> {
-    if (this.junkToken) this.junkToken.cancelled = true
+    if (this.junkToken) {
+      this.junkToken.cancelled = true
+      // 只改主进程里的 token 对 utilityProcess 不可见，必须把取消消息送进 Worker
+      this.worker?.cancel()
+    }
+    const previous = this.junkScanPromise
     const token: CancelToken = { cancelled: false }
     this.junkToken = token
     const scanId = uid('junk_')
     const startedAt = Date.now()
 
-    void (async () => {
+    const task = (async () => {
       try {
+        // 等上一次扫描彻底收尾再启动：JunkScanWorker.run 独占一个 utilityProcess，
+        // 并发调用会覆盖 this.proc，留下一个无人管理的进程继续扫
+        if (previous) await previous.catch(() => {})
+        if (token.cancelled) return
+
         const ruleSet = await this.rules()
         const software = this.store.listSoftware()
         const ctx: JunkScanContext = {
@@ -726,7 +740,7 @@ export class ScanService {
           this.emit('junk:progress', {
             scanId,
             phase: `增量命中 ${result.reusedRules.length} 类（${result.reusedRules.join('、')}）`,
-            percent: 100,
+            percent: 99,
             current: '',
             found: result.items.length
           } satisfies ScanProgress)
@@ -743,6 +757,16 @@ export class ScanService {
         } satisfies ScanProgress)
         this.emit('junk:summary:changed', result.summary)
       } catch (e) {
+        if (token.cancelled) {
+          this.emit('junk:progress', {
+            scanId,
+            phase: '已取消',
+            percent: 100,
+            current: '',
+            found: 0
+          } satisfies ScanProgress)
+          return
+        }
         this.emit('junk:progress', {
           scanId,
           phase: `扫描失败：${(e as Error)?.message || String(e) || '未知错误'}`,
@@ -754,12 +778,17 @@ export class ScanService {
         if (this.junkToken === token) this.junkToken = null
       }
     })()
+    this.junkScanPromise = task
+    void task.finally(() => {
+      if (this.junkScanPromise === task) this.junkScanPromise = null
+    })
 
     return { scanId }
   }
 
   cancelJunkScan(): void {
     if (this.junkToken) this.junkToken.cancelled = true
+    this.worker?.cancel()
   }
 
   junkSummary(): JunkSummary | null {
