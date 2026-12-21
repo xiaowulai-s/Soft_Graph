@@ -16,7 +16,7 @@
 
 ### 直接运行（推荐）
 
-到 [Releases](https://github.com/xiaowulai-s/Soft_Graph/releases/latest) 下载（当前 v6.2.5），或用仓库根目录构建：
+到 [Releases](https://github.com/xiaowulai-s/Soft_Graph/releases/latest) 下载（当前 v6.2.6），或用仓库根目录构建：
 
 ```bash
 npm install                 # 已内置 npmmirror 镜像配置（.npmrc）
@@ -25,12 +25,12 @@ npm run build               # 构建到 out/
 npm run pack:win            # 产出 release/<版本>/ 下的安装包 + 便携版
 ```
 
-打包产物（以 v6.2.5 为例）：
+打包产物（以 v6.2.6 为例）：
 
 | 文件 | 说明 |
 |---|---|
-| `SoftGraph Setup 6.2.5.exe` | NSIS 安装包（约 90 MB），可选安装目录、创建快捷方式 |
-| `SoftGraph-6.2.5-portable.exe` | 免安装便携版（约 90 MB），双击即用 |
+| `SoftGraph Setup 6.2.6.exe` | NSIS 安装包（约 90 MB），可选安装目录、创建快捷方式 |
+| `SoftGraph-6.2.6-portable.exe` | 免安装便携版（约 90 MB），双击即用 |
 | `latest.yml` + `.blockmap` | electron-updater 自动更新元数据 |
 
 > 未做代码签名（正式证书待接入，见 [`docs/07-代码签名.md`](docs/07-代码签名.md)），

@@ -2,18 +2,18 @@
 
 > 维护约定：每次重大变更后更新；已完成项移入「已交付」，剩余项重新排期，新增项追加到对应阶段。
 
-## 当前版本：v6.2.5（2026-11-10 发布）
+## 当前版本：v6.2.6（2026-12-19 发布）
 
-**v6.2.5** 是当前主线版本：在 v3.0.0「软件图谱 + 磁盘清理 + 浮窗」基础上，已演进为
+**v6.2.6** 是当前主线版本：在 v3.0.0「软件图谱 + 磁盘清理 + 浮窗」基础上，已演进为
 「软件图谱 + 磁盘清理 + 备份同步 + 浮窗插件市场」四合一工作台（v6.0 起全站 Tailwind v4 +
 shadcn-vue 界面，v6.2 备份 v2 审阅式镜像，v6.2.4 数据目录互斥锁 + 退出清理修复，
-v6.2.5 图谱页满高布局回归修复）。
+v6.2.5 图谱页满高布局回归修复，v6.2.6 垃圾扫描取消 / Worker 回收 / 服务显示名 / 安全白名单修复）。
 
 依据《SoftGraph 软件图谱与磁盘清理工具 技术设计方案 V1.0》实现，
 并新增需求「桌面浮窗监控（插件化）」。
 
 - 仓库：https://github.com/xiaowulai-s/Soft_Graph
-- 最新发布页：https://github.com/xiaowulai-s/Soft_Graph/releases/tag/v6.2.5
+- 最新发布页：https://github.com/xiaowulai-s/Soft_Graph/releases/tag/v6.2.6
 - 历史首版：https://github.com/xiaowulai-s/Soft_Graph/releases/tag/v1.0.0
   - `SoftGraph-1.0.0-setup.exe`（85.36 MB，NSIS 安装包）
   - `SoftGraph-1.0.0-portable.exe`（85.14 MB，免安装便携版）
@@ -880,4 +880,4 @@ Usn               : 22712337088
 
 **验证**：`npm run typecheck` 通过 · `npm test` **541 用例 / 124 套件**（540 通过 / 1 条件跳过 / 0 失败）· `npm run build` 通过 · 真机隔离数据目录验证：停止后 Worker 1 秒内退出、进度条不再复活；成功扫描后 Worker 立即回收；服务显示名 0 个 `@` 引用。
 
-> 说明：本次不改版本号（仍为 6.2.5 的后续修复提交，未另发 Release）。
+> 发布：2026-12-19 以 **v6.2.6** 发布（Release 说明见 `docs/RELEASE_NOTES_v6.2.6.md`）。
